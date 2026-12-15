@@ -9,7 +9,7 @@ use ratatui::{
     DefaultTerminal, Frame,
 };
 use tui_input::backend::crossterm::EventHandler;
-use tui_input::{Input, InputRequest};
+use tui_input::Input;
 
 fn main() -> io::Result<()> {
     let mut terminal = ratatui::init();
@@ -21,9 +21,6 @@ fn main() -> io::Result<()> {
 /// App holds the state of the application
 #[derive(Debug, Default)]
 struct App {
-    /// Secret buffer!
-    secret_buffer: Vec<char>,
-
     /// Current value of the input box
     input: Input,
     /// Current input mode
@@ -55,15 +52,9 @@ impl App {
                     InputMode::Editing => match key.code {
                         KeyCode::Enter => self.push_message(),
                         KeyCode::Esc => self.stop_editing(),
-                        _ => match key.code.as_char() {
-                            Some(c) => {
-                                self.secret_buffer.push(c);
-                                self.input.handle(InputRequest::InsertChar('*'));
-                            }
-                            None => {
-                                self.input.handle_event(&event);
-                            }
-                        },
+                        _ => {
+                            self.input.handle_event(&event);
+                        }
                     },
                 }
             }
@@ -79,12 +70,7 @@ impl App {
     }
 
     fn push_message(&mut self) {
-        self.messages
-            .push(String::from_iter(self.secret_buffer.clone()));
-
-        // Reset the input and clear the secret buffer
-        self.input.reset();
-        self.secret_buffer = Vec::default();
+        self.messages.push(self.input.value_and_reset());
     }
 
     fn render(&self, frame: &mut Frame) {
@@ -128,7 +114,8 @@ impl App {
             InputMode::Normal => Style::default(),
             InputMode::Editing => Color::Yellow.into(),
         };
-        let input = Paragraph::new(self.input.value())
+
+        let input = Paragraph::new("*".repeat(self.input.value().chars().count()))
             .style(style)
             .scroll((0, scroll as u16))
             .block(Block::bordered().title("Input"));
